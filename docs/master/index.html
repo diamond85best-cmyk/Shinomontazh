@@ -13,7 +13,7 @@
     <link rel="manifest" href="manifest.json">
 
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { background-color: #121212; color: #e0e0e0; padding: 70px 20px 175px 20px; width: 100%; max-width: 100%; margin: 0 auto; }
         h2 { text-align: center; margin-bottom: 20px; font-size: 24px; color: #ffffff; font-weight: 600; }
         .top-bar { position: fixed; top: 0; left: 0; right: 0; background-color: #1a1a1a; border-bottom: 2px solid #252525; padding: 10px 8px; padding-top: calc(10px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: center; z-index: 100; width: 100%; max-width: 100%; margin: 0 auto; box-shadow: 0 5px 15px rgba(0,0,0,0.6); }
@@ -411,7 +411,7 @@
         </div>
         <div id="ba-time" style="font-size: 16px; color: #aaaaaa; margin: 10px 0 12px 0;"></div>
         <input type="text" id="ba-brand" class="pay-input" style="text-align: left; padding-left: 15px; font-size: 22px;" placeholder="Марка авто" list="brand-list">
-        <input type="number" id="ba-number" class="pay-input" placeholder="Госномер (только цифры)">
+        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="ba-number" class="pay-input" placeholder="Госномер (только цифры)">
         <div class="nav-buttons" style="margin-top: 0;">
             <button class="btn-nav btn-back" onclick="closeAddModal()">Отмена</button>
             <button class="btn-nav btn-next" onclick="confirmAddBook()">Записать</button>
@@ -488,7 +488,7 @@
         <div id="custom-amount-input" style="display: none;">
             <h2 style="margin-bottom: 15px;">Другая услуга</h2>
             <p style="font-size: 14px; color: #aaa; margin-bottom: 5px; text-align: left;">Введите сумму:</p>
-            <input type="number" id="custom-amount" class="pay-input" placeholder="0" oninput="updateCustomConfirmBtn()">
+            <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="custom-amount" class="pay-input" placeholder="0" oninput="updateCustomConfirmBtn()">
             <div class="nav-buttons" style="margin-top: 0;">
                 <button class="btn-nav btn-back" onclick="showCustomTypeSelect()">Назад</button>
                 <button class="btn-nav btn-next" id="btn-custom-confirm" onclick="processCustomPayment()" disabled>Оплатить</button>
@@ -500,9 +500,9 @@
     <div class="modal-content">
         <h2 style="margin-bottom: 15px;">Сплит: <span id="split-total">0</span> руб</h2>
         <p style="font-size: 14px; color: #aaa; margin-bottom: 5px; text-align: left;">Наличными:</p>
-        <input type="number" id="split-cash" class="pay-input" placeholder="0" oninput="updateSplitTransfer()">
+        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="split-cash" class="pay-input" placeholder="0" oninput="updateSplitTransfer()">
         <p style="font-size: 14px; color: #aaa; margin-bottom: 5px; text-align: left;">Переводом:</p>
-        <input type="number" id="split-transfer" class="pay-input" placeholder="0" oninput="updateSplitCash()">
+        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="split-transfer" class="pay-input" placeholder="0" oninput="updateSplitCash()">
         <div class="nav-buttons">
             <button class="btn-nav btn-back" onclick="closeSplitModal()">Отмена</button>
             <button class="btn-nav btn-next" onclick="confirmSplitPayment()">Оплатить</button>
@@ -550,7 +550,7 @@
     <div class="modal-content">
         <h2 style="margin-bottom: 15px;">Прочие расходы</h2>
         <p style="font-size: 16px; color: #aaa; margin-bottom: 20px;">Введите сумму (расходники, инструмент и т.д.). Сумма будет вычтена из доли шефа.</p>
-        <input type="number" id="expenses-amount" class="pay-input" placeholder="0">
+        <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="expenses-amount" class="pay-input" placeholder="0">
         <div class="nav-buttons">
             <button class="btn-nav btn-back" onclick="closeExpensesModal()">Отмена</button>
             <button class="btn-nav btn-next" style="background: #00838f;" onclick="addExpense()">Добавить</button>
@@ -2174,6 +2174,48 @@
             renderQueueStrip();
         }
     });
+
+    // ===== iOS: гарантированный подъём клавиатуры =====
+    // На iPhone (PWA с главного экрана) WebKit иногда игнорирует тап по полю
+    // в модалке (display:none -> flex): модалка открылась, а клавиатура не
+    // поднимается. Надёжное лечение — focus() синхронно в контексте касания:
+    // внутри жеста iOS разрешает показать клавиатуру.
+    var kbdTapX = 0, kbdTapY = 0, kbdTapT = 0;
+    document.addEventListener('touchstart', function(e) {
+        var t = e.changedTouches[0];
+        kbdTapX = t.clientX; kbdTapY = t.clientY; kbdTapT = Date.now();
+    }, { capture: true, passive: true });
+    document.addEventListener('touchend', function(e) {
+        var t = e.changedTouches[0];
+        // касание-скролл или долгое нажатие, а не тап — не трогаем
+        if (Date.now() - kbdTapT > 500 || Math.abs(t.clientX - kbdTapX) > 12 || Math.abs(t.clientY - kbdTapY) > 12) return;
+        var n = e.target;
+        while (n && n !== document.body) {
+            if ((n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') && n.type !== 'checkbox' && n.type !== 'radio') break;
+            n = n.parentNode;
+        }
+        if (!n || n === document.body) return;
+        if (n.disabled || n.readOnly) return;
+        // снимаем фокус с прошлого поля (заодно убираем его клавиатуру),
+        // затем форсим фокус на целевом — клавиатура поднимается гарантированно
+        if (document.activeElement && document.activeElement !== n && document.activeElement.blur) {
+            document.activeElement.blur();
+        }
+        n.focus();
+    }, { capture: true, passive: true });
+
+    // ===== Только цифры в числовых полях =====
+    // На iPhone type="number" открывает обычную клавиатуру с буквами (ABC);
+    // inputmode="numeric" + pattern="[0-9]*" (проставлены в HTML) дают большую
+    // цифровую панель без букв. Делегат страхует от вставки посторонних символов;
+    // capture — чтобы oninput поля (сплит, «Оплатить») уже видел чистое значение.
+    document.addEventListener('input', function(e) {
+        var n = e.target;
+        if (!n || n.tagName !== 'INPUT' || n.getAttribute('inputmode') !== 'numeric') return;
+        var v = String(n.value || '');
+        var c = v.replace(/\D/g, '');
+        if (c !== v) n.value = c;
+    }, true);
 
     // ===== Инициализация =====
     loadShift();
