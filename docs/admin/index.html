@@ -14,7 +14,7 @@
     <link rel="manifest" href="manifest.json">
 
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         html, body { background-color: #121212; color: #e0e0e0; }
         body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
         .wrap { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; }
@@ -149,7 +149,7 @@
 <script>
     var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxiqxOD5Fuj8FYLp3OEg5HKTbr1YS2gT7Dxp0BywWnoROYW85rkjD3clJc7dvfaVpJqiw/exec';
     var PASS_KEY = 'shino_admin_pass';
-    var APP_VER = 'v2.3';
+    var APP_VER = 'v2.4';
     var NEED_SERVER_VER = 13;
 
     var pass = '';
@@ -1216,6 +1216,36 @@
         });
     }
     // ================= КОНЕЦ ЭКРАНА ЗАПИСИ =================
+
+    // ---------- iOS: гарантированный подъём клавиатуры (v2.4) ----------
+    // На iPhone (PWA с главного экрана) WebKit иногда игнорирует тап по полю
+    // в модалке: она открылась, а клавиатура не поднимается (чаще всего при
+    // правке закрытых смен и после пикеров даты/времени). Надёжное лечение —
+    // вызвать focus() синхронно в контексте касания: внутри жеста iOS
+    // разрешает показать клавиатуру.
+    var kbdTapX = 0, kbdTapY = 0, kbdTapT = 0;
+    document.addEventListener('touchstart', function(e) {
+        var t = e.changedTouches[0];
+        kbdTapX = t.clientX; kbdTapY = t.clientY; kbdTapT = Date.now();
+    }, { capture: true, passive: true });
+    document.addEventListener('touchend', function(e) {
+        var t = e.changedTouches[0];
+        // это было касание-скролл или долгое нажатие, а не тап — не трогаем
+        if (Date.now() - kbdTapT > 500 || Math.abs(t.clientX - kbdTapX) > 12 || Math.abs(t.clientY - kbdTapY) > 12) return;
+        var n = e.target;
+        while (n && n !== document.body) {
+            if ((n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') && n.type !== 'checkbox' && n.type !== 'radio') break;
+            n = n.parentNode;
+        }
+        if (!n || n === document.body) return;
+        if (n.disabled || n.readOnly) return;
+        // снимаем фокус с прошлого поля (заодно убираем его клавиатуру),
+        // затем форсим фокус на целевом — клавиатура поднимается гарантированно
+        if (document.activeElement && document.activeElement !== n && document.activeElement.blur) {
+            document.activeElement.blur();
+        }
+        n.focus();
+    }, { capture: true, passive: true });
 
     // ---------- Инициализация ----------
     if ('serviceWorker' in navigator) {
