@@ -2180,6 +2180,43 @@
     // в модалке (display:none -> flex): модалка открылась, а клавиатура не
     // поднимается. Надёжное лечение — focus() синхронно в контексте касания:
     // внутри жеста iOS разрешает показать клавиатуру.
+    //
+    // iPad (iPadOS 15) устроен иначе: focus() из touchend клавиатуру не поднимает
+    // (на iPhone этого достаточно). Там единственный надёжный путь — перехватить
+    // touchstart на самом поле, отменить системную обработку касания
+    // (preventDefault) и вызвать focus() прямо в touchstart.
+    var IS_IPAD = /iPad/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    function kbdFindInput(node) {
+        while (node && node !== document.body) {
+            if ((node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') && node.type !== 'checkbox' && node.type !== 'radio' && node.type !== 'button' && node.type !== 'hidden') break;
+            node = node.parentNode;
+        }
+        if (!node || node === document.body) return null;
+        if (node.disabled || node.readOnly) return null;
+        return node;
+    }
+    // текстовое поле — для него и нужна клавиатура; пикеры даты/времени — нет
+    function kbdIsTextInput(n) {
+        return /^(text|search|tel|url|email|password|number)$/i.test(String(n.type || 'text'));
+    }
+    function kbdFocus(n) {
+        // снимаем фокус с прошлого поля (заодно убираем его клавиатуру),
+        // затем форсим фокус на целевом — клавиатура поднимается гарантированно
+        if (document.activeElement && document.activeElement !== n && document.activeElement.blur) {
+            document.activeElement.blur();
+        }
+        n.focus();
+    }
+    if (IS_IPAD) {
+        document.addEventListener('touchstart', function(e) {
+            if (e.touches.length !== 1) return;               // мультитач-жесты не трогаем
+            var n = kbdFindInput(e.target);
+            if (!n || !kbdIsTextInput(n)) return;             // пикеры даты/времени — системная обработка
+            e.preventDefault();                                // касание обрабатываем сами
+            kbdFocus(n);
+        }, { capture: true, passive: false });
+    }
     var kbdTapX = 0, kbdTapY = 0, kbdTapT = 0;
     document.addEventListener('touchstart', function(e) {
         var t = e.changedTouches[0];
@@ -2189,20 +2226,19 @@
         var t = e.changedTouches[0];
         // касание-скролл или долгое нажатие, а не тап — не трогаем
         if (Date.now() - kbdTapT > 500 || Math.abs(t.clientX - kbdTapX) > 12 || Math.abs(t.clientY - kbdTapY) > 12) return;
-        var n = e.target;
-        while (n && n !== document.body) {
-            if ((n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') && n.type !== 'checkbox' && n.type !== 'radio') break;
-            n = n.parentNode;
-        }
-        if (!n || n === document.body) return;
-        if (n.disabled || n.readOnly) return;
-        // снимаем фокус с прошлого поля (заодно убираем его клавиатуру),
-        // затем форсим фокус на целевом — клавиатура поднимается гарантированно
-        if (document.activeElement && document.activeElement !== n && document.activeElement.blur) {
-            document.activeElement.blur();
-        }
-        n.focus();
+        var n = kbdFindInput(e.target);
+        if (!n) return;
+        if (IS_IPAD && kbdIsTextInput(n)) return;             // iPad: уже обработано в touchstart
+        kbdFocus(n);
     }, { capture: true, passive: true });
+    // страховка: если системный фокус по касанию всё же не сработал, обычный click
+    // тоже считается жестом. Уже сфокусированное поле не трогаем (без мигания).
+    document.addEventListener('click', function(e) {
+        var n = kbdFindInput(e.target);
+        if (!n || document.activeElement === n) return;
+        if (IS_IPAD && kbdIsTextInput(n)) return;              // на iPad текстовые поля закрыты preventDefault
+        kbdFocus(n);
+    }, true);
 
     // ===== Только цифры в числовых полях =====
     // На iPhone type="number" открывает обычную клавиатуру с буквами (ABC);
