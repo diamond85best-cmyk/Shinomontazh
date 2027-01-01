@@ -119,7 +119,7 @@
         <div class="modal">
             <div id="pay-slot"></div>
             <div class="modal-title" id="pay-title"></div>
-            <input type="number" id="pay-amount" class="pay-input" placeholder="Сумма (руб)">
+            <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="pay-amount" class="pay-input" placeholder="Сумма (руб)">
             <div id="pay-extra"></div>
             <div class="type-toggle" id="pay-toggle">
                 <button id="type-cash" class="type-btn" onclick="setPayType('cash')">Наличные</button>
@@ -149,8 +149,14 @@
 <script>
     var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxiqxOD5Fuj8FYLp3OEg5HKTbr1YS2gT7Dxp0BywWnoROYW85rkjD3clJc7dvfaVpJqiw/exec';
     var PASS_KEY = 'shino_admin_pass';
-    var APP_VER = 'v2.5';
-    var NEED_SERVER_VER = 15;
+    var APP_VER = 'v2.6';
+    var NEED_SERVER_VER = 16;
+
+    // Атрибуты числового поля (v2.6). На iPhone type="number" открывает обычную
+    // клавиатуру с буквами (через клавишу ABC); inputmode="numeric" вместе с
+    // pattern="[0-9]*" даёт большую цифровую панель без букв. Ввод только цифр
+    // дополнительно страхует делегат 'input' в конце скрипта.
+    var NUM_ATTR = 'type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
 
     var pass = '';
     var fetchInFlight = false;
@@ -239,6 +245,13 @@
         $('app').style.display = 'none';
         $('pass-input').value = '';
         $('lock-error').textContent = '';
+        // модалки не должны висеть над экраном блокировки (пароль стал неверным
+        // прямо во время работы с модалкой)
+        var opens = document.querySelectorAll('.modal-overlay.open');
+        for (var i = 0; i < opens.length; i++) opens[i].classList.remove('open');
+        payCtx.onSave = null;
+        confirmAction = null;
+        pendingRender = false;
     }
 
     function enterApp() {
@@ -481,7 +494,7 @@
         cleanupBookSlot();
         $('pay-slot').innerHTML =
             '<div class="modal-title" style="margin-bottom:12px;">Изменить расход</div>' +
-            '<input type="number" id="exe-amount" class="pay-input" value="' + amount + '">' +
+            '<input ' + NUM_ATTR + ' id="exe-amount" class="pay-input" value="' + amount + '">' +
             '<div class="modal-btns" style="margin-top:10px;">' +
             '<button class="btn btn-grey" onclick="closePayModal()">Отмена</button>' +
             '<button class="btn btn-green" onclick="exeConfirm(' + (shiftId ? "'" + escB(String(shiftId)) + "'" : 'null') + ', \'' + escB(String(expId)) + '\')">Сохранить</button>' +
@@ -815,7 +828,9 @@
             var live = db.live || {};
             var journal = db.journal || [];
 
-            if (serverVer !== NEED_SERVER_VER) {
+            // предупреждение — только если сервер старее нужного (более новая
+            // версия обратно совместима и мешать не должна)
+            if (serverVer == null || serverVer < NEED_SERVER_VER) {
                 var warn = el('div', 'card');
                 warn.style.border = '1px solid #e53935';
                 warn.appendChild(el('div', 'line', serverVer == null
@@ -1095,7 +1110,7 @@
         cleanupBookSlot();
         $('pay-slot').innerHTML =
             '<div class="modal-title" style="margin-bottom:12px;">' + (shiftId ? 'Расход в закрытую смену' : 'Прочий расход (текущая смена)') + '</div>' +
-            '<input type="number" id="ex-amount" class="pay-input" placeholder="Сумма (руб)">' +
+            '<input ' + NUM_ATTR + ' id="ex-amount" class="pay-input" placeholder="Сумма (руб)">' +
             '<div class="modal-btns" style="margin-top:10px;">' +
             '<button class="btn btn-grey" onclick="closePayModal()">Отмена</button>' +
             '<button class="btn btn-green" onclick="exConfirm(' + (shiftId ? "'" + escB(shiftId) + "'" : 'null') + ')">Добавить</button>' +
@@ -1245,9 +1260,9 @@
             '<button id="abf-car" class="type-btn" style="flex:1;' + (abfCurType === 'car' ? 'background:#2e7d32;color:#fff;border-color:#2e7d32;' : '') + '" onclick="abfType(\'car\')">Легковая · 1ч</button>' +
             '<button id="abf-van" class="type-btn" style="flex:1;' + (abfCurType === 'van' ? 'background:#2e7d32;color:#fff;border-color:#2e7d32;' : '') + '" onclick="abfType(\'van\')">Газель · 2ч</button>' +
             '</div>' +
-            '<input type="number" id="abf-start" class="pay-input" placeholder="Час начала (8-17)" value="' + (existing ? existing.start : slot) + '">' +
+            '<input ' + NUM_ATTR + ' id="abf-start" class="pay-input" placeholder="Час начала (8-17)" value="' + (existing ? existing.start : slot) + '">' +
             '<input type="text" id="abf-brand" class="pay-input" style="text-align:left;padding-left:14px;font-size:20px;" placeholder="Марка" value="' + escB(existing ? existing.brand : '') + '">' +
-            '<input type="number" id="abf-number" class="pay-input" placeholder="Госномер (цифры)" value="' + escB(existing ? existing.number : '') + '">' +
+            '<input ' + NUM_ATTR + ' id="abf-number" class="pay-input" placeholder="Госномер (цифры)" value="' + escB(existing ? existing.number : '') + '">' +
             '<div class="modal-btns" style="margin-top:10px;">' +
             '<button class="btn btn-grey" onclick="closePayModal()">Отмена</button>' +
             '<button class="btn btn-green" onclick="abfSave(' + (isEdit ? '\'' + escB(existing.id) + '\'' : 'null') + ')">Сохранить</button>' +
@@ -1346,6 +1361,18 @@
         }
         n.focus();
     }, { capture: true, passive: true });
+
+    // ---------- Только цифры в числовых полях (v2.6) ----------
+    // Цифровая клавиатура букв не даёт, но вставка из буфера и клавиатуры
+    // Android могут пропустить посторонние символы — вычищаем всё, кроме цифр.
+    // Capture: целевой oninput (например, пересчёт сплита) уже видит чистое значение.
+    document.addEventListener('input', function(e) {
+        var n = e.target;
+        if (!n || n.tagName !== 'INPUT' || n.getAttribute('inputmode') !== 'numeric') return;
+        var v = String(n.value || '');
+        var c = v.replace(/\D/g, '');
+        if (c !== v) n.value = c;
+    }, true);
 
     // ---------- Инициализация ----------
     if ('serviceWorker' in navigator) {
