@@ -61,6 +61,12 @@
 
         .confirm-text { font-size: 15px; color: #cccccc; margin-bottom: 16px; text-align: center; line-height: 1.5; white-space: pre-line; }
 
+        /* === v2.7: встроенная цифровая панель (iPad) === */
+        .kpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 12px; }
+        .kpad-btn { height: 44px; border: none; border-radius: 8px; background: #333333; color: #ffffff; font-size: 22px; font-weight: 700; cursor: pointer; -webkit-user-select: none; user-select: none; }
+        .kpad-btn:active { background: #2e7d32; }
+        .kpad-fn { background: #455a64; font-size: 18px; }
+
         .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background-color: #333333; color: #ffffff; padding: 12px 20px; border-radius: 10px; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; z-index: 200; max-width: 85%; text-align: center; }
         .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -120,6 +126,7 @@
             <div id="pay-slot"></div>
             <div class="modal-title" id="pay-title"></div>
             <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="pay-amount" class="pay-input" placeholder="Сумма (руб)">
+            <div id="pay-kpad"></div>
             <div id="pay-extra"></div>
             <div class="type-toggle" id="pay-toggle">
                 <button id="type-cash" class="type-btn" onclick="setPayType('cash')">Наличные</button>
@@ -149,7 +156,7 @@
 <script>
     var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxiqxOD5Fuj8FYLp3OEg5HKTbr1YS2gT7Dxp0BywWnoROYW85rkjD3clJc7dvfaVpJqiw/exec';
     var PASS_KEY = 'shino_admin_pass';
-    var APP_VER = 'v2.6';
+    var APP_VER = 'v2.7';
     var NEED_SERVER_VER = 16;
 
     // Атрибуты числового поля (v2.6). На iPhone type="number" открывает обычную
@@ -495,12 +502,14 @@
         $('pay-slot').innerHTML =
             '<div class="modal-title" style="margin-bottom:12px;">Изменить расход</div>' +
             '<input ' + NUM_ATTR + ' id="exe-amount" class="pay-input" value="' + amount + '">' +
+            kpadHTML('exe-amount') +
             '<div class="modal-btns" style="margin-top:10px;">' +
             '<button class="btn btn-grey" onclick="closePayModal()">Отмена</button>' +
             '<button class="btn btn-green" onclick="exeConfirm(' + (shiftId ? "'" + escB(String(shiftId)) + "'" : 'null') + ', \'' + escB(String(expId)) + '\')">Сохранить</button>' +
             '</div>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -939,6 +948,7 @@
         $('pay-extra').innerHTML = '';
         $('pay-title').style.display = '';
         $('pay-amount').style.display = '';
+        $('pay-kpad').style.display = '';
         $('pay-toggle').style.display = '';
         $('pay-btns').style.display = '';
     }
@@ -991,6 +1001,7 @@
             '</div>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -1030,6 +1041,7 @@
             '</div>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -1058,6 +1070,7 @@
             '</div>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -1089,6 +1102,7 @@
             '</div>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -1111,12 +1125,14 @@
         $('pay-slot').innerHTML =
             '<div class="modal-title" style="margin-bottom:12px;">' + (shiftId ? 'Расход в закрытую смену' : 'Прочий расход (текущая смена)') + '</div>' +
             '<input ' + NUM_ATTR + ' id="ex-amount" class="pay-input" placeholder="Сумма (руб)">' +
+            kpadHTML('ex-amount') +
             '<div class="modal-btns" style="margin-top:10px;">' +
             '<button class="btn btn-grey" onclick="closePayModal()">Отмена</button>' +
             '<button class="btn btn-green" onclick="exConfirm(' + (shiftId ? "'" + escB(shiftId) + "'" : 'null') + ')">Добавить</button>' +
             '</div>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -1269,6 +1285,7 @@
             '</div>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -1312,6 +1329,7 @@
             '<button class="btn btn-full" style="background:#333333;margin:8px 0 0 0;" onclick="closePayModal()">Закрыть</button>';
         $('pay-title').style.display = 'none';
         $('pay-amount').style.display = 'none';
+        $('pay-kpad').style.display = 'none';
         $('pay-toggle').style.display = 'none';
         $('pay-btns').style.display = 'none';
         $('pay-modal').classList.add('open');
@@ -1332,12 +1350,55 @@
     }
     // ================= КОНЕЦ ЭКРАНА ЗАПИСИ =================
 
-    // ---------- iOS: гарантированный подъём клавиатуры (v2.4) ----------
+    // ---------- iOS: гарантированный подъём клавиатуры (v2.4 / v2.7 — iPad) ----------
     // На iPhone (PWA с главного экрана) WebKit иногда игнорирует тап по полю
     // в модалке: она открылась, а клавиатура не поднимается (чаще всего при
     // правке закрытых смен и после пикеров даты/времени). Надёжное лечение —
     // вызвать focus() синхронно в контексте касания: внутри жеста iOS
     // разрешает показать клавиатуру.
+    //
+    // iPad (iPadOS 15) устроен иначе: focus() из touchend клавиатуру не поднимает
+    // (на iPhone этого достаточно). Там единственный надёжный путь — перехватить
+    // touchstart на самом поле, отменить системную обработку касания
+    // (preventDefault) и вызвать focus() прямо в touchstart. Для страховки на iPad
+    // под полем суммы выводится встроенная цифровая панель (kpadHTML): сумма
+    // вводится и без системной клавиатуры (например, при подключённой клавиатуре
+    // Bluetooth или если WebKit снова не поднял панель).
+    var IS_IPAD = /iPad/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    function kbdFindInput(node) {
+        while (node && node !== document.body) {
+            if ((node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') && node.type !== 'checkbox' && node.type !== 'radio' && node.type !== 'button' && node.type !== 'hidden') break;
+            node = node.parentNode;
+        }
+        if (!node || node === document.body) return null;
+        if (node.disabled || node.readOnly) return null;
+        return node;
+    }
+    // текстовое поле — для него и нужна клавиатура; пикеры даты/времени — нет
+    function kbdIsTextInput(n) {
+        return /^(text|search|tel|url|email|password|number)$/i.test(String(n.type || 'text'));
+    }
+    function kbdFocus(n) {
+        // снимаем фокус с прошлого поля (заодно убираем его клавиатуру),
+        // затем форсим фокус на целевом — клавиатура поднимается гарантированно
+        if (document.activeElement && document.activeElement !== n && document.activeElement.blur) {
+            document.activeElement.blur();
+        }
+        n.focus();
+    }
+
+    if (IS_IPAD) {
+        document.addEventListener('touchstart', function(e) {
+            if (e.touches.length !== 1) return;               // мультитач-жесты не трогаем
+            var n = kbdFindInput(e.target);
+            if (!n || !kbdIsTextInput(n)) return;             // пикеры даты/времени — системная обработка
+            e.preventDefault();                                // касание обрабатываем сами
+            kbdFocus(n);
+        }, { capture: true, passive: false });
+    }
+
     var kbdTapX = 0, kbdTapY = 0, kbdTapT = 0;
     document.addEventListener('touchstart', function(e) {
         var t = e.changedTouches[0];
@@ -1347,20 +1408,46 @@
         var t = e.changedTouches[0];
         // это было касание-скролл или долгое нажатие, а не тап — не трогаем
         if (Date.now() - kbdTapT > 500 || Math.abs(t.clientX - kbdTapX) > 12 || Math.abs(t.clientY - kbdTapY) > 12) return;
-        var n = e.target;
-        while (n && n !== document.body) {
-            if ((n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') && n.type !== 'checkbox' && n.type !== 'radio') break;
-            n = n.parentNode;
-        }
-        if (!n || n === document.body) return;
-        if (n.disabled || n.readOnly) return;
-        // снимаем фокус с прошлого поля (заодно убираем его клавиатуру),
-        // затем форсим фокус на целевом — клавиатура поднимается гарантированно
-        if (document.activeElement && document.activeElement !== n && document.activeElement.blur) {
-            document.activeElement.blur();
-        }
-        n.focus();
+        var n = kbdFindInput(e.target);
+        if (!n) return;
+        if (IS_IPAD && kbdIsTextInput(n)) return;             // iPad: уже обработано в touchstart
+        kbdFocus(n);
     }, { capture: true, passive: true });
+    // страховка: если системный фокус по касанию всё же не сработал, обычный click
+    // тоже считается жестом. Уже сфокусированное поле не трогаем (без мигания).
+    document.addEventListener('click', function(e) {
+        var n = kbdFindInput(e.target);
+        if (!n || document.activeElement === n) return;
+        if (IS_IPAD && kbdIsTextInput(n)) return;              // на iPad текстовые поля закрыты preventDefault
+        kbdFocus(n);
+    }, true);
+
+    // ---------- iPad: встроенная цифровая панель (v2.7) ----------
+    var kpadHTML = function(forId) {
+        if (!IS_IPAD) return '';
+        var h = '<div class="kpad" data-for="' + forId + '">';
+        for (var i = 1; i <= 9; i++) h += '<button type="button" class="kpad-btn" data-k="' + i + '">' + i + '</button>';
+        h += '<button type="button" class="kpad-btn kpad-fn" data-k="back">&#9003;</button>';
+        h += '<button type="button" class="kpad-btn" data-k="0">0</button>';
+        h += '<button type="button" class="kpad-btn kpad-fn" data-k="clear">C</button>';
+        return h + '</div>';
+    };
+    document.addEventListener('click', function(e) {
+        var b = e.target;
+        while (b && b !== document.body && !(b.classList && b.classList.contains('kpad-btn'))) b = b.parentNode;
+        if (!b || b === document.body) return;
+        var inp = document.getElementById(b.parentNode.getAttribute('data-for'));
+        if (!inp) return;
+        var k = b.getAttribute('data-k');
+        if (k === 'back') inp.value = String(inp.value || '').slice(0, -1);
+        else if (k === 'clear') inp.value = '';
+        else inp.value = String(inp.value || '') + k;
+        var ev = document.createEvent('Event');
+        ev.initEvent('input', true, true);
+        inp.dispatchEvent(ev);   // фильтр цифр и oninput поля отработают как при вводе с клавиатуры
+        inp.blur();              // системную клавиатуру убираем — модалка видна целиком
+    }, true);
+    $('pay-kpad').innerHTML = kpadHTML('pay-amount');
 
     // ---------- Только цифры в числовых полях (v2.6) ----------
     // Цифровая клавиатура букв не даёт, но вставка из буфера и клавиатуры
