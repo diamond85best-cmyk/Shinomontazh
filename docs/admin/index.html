@@ -149,8 +149,8 @@
 <script>
     var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxiqxOD5Fuj8FYLp3OEg5HKTbr1YS2gT7Dxp0BywWnoROYW85rkjD3clJc7dvfaVpJqiw/exec';
     var PASS_KEY = 'shino_admin_pass';
-    var APP_VER = 'v2.4';
-    var NEED_SERVER_VER = 13;
+    var APP_VER = 'v2.5';
+    var NEED_SERVER_VER = 15;
 
     var pass = '';
     var fetchInFlight = false;
@@ -339,6 +339,7 @@
                 else if (text === 'ALREADY_OPEN') { toast('Смена уже открыта'); refreshNow(); }
                 else if (text === 'NOT_OPEN') { toast('Смена не открыта'); refreshNow(); }
                 else if (text === 'BAD_DATES') { toast('Неверные даты: открытие раньше закрытия, дальнее будущее и т.п.'); refreshNow(); }
+                else if (text === 'ERR_AMOUNT') { toast('Проверьте сумму расхода'); }
                 else if (text === 'OVERLAP') { toast('Даты пересекаются с другой сменой'); refreshNow(); }
                 else if (text.indexOf('авториза') !== -1) { toast('Неверный пароль'); lockApp(); }
                 else { toast('Ошибка: ' + text); }
@@ -425,6 +426,89 @@
         row.appendChild(bDel);
 
         parent.appendChild(row);
+    }
+
+    // ---------- v2.5: РАСХОДЫ — СПИСОК / ПРАВКА / УДАЛЕНИЕ ----------
+
+    function needServer15() {
+        if (serverVer != null && serverVer < 15) { toast('Нужно обновить Code.gs до v15 (правка расходов)'); return true; }
+        return false;
+    }
+
+    function expenseRow(parent, shiftId, ex) {
+        var row = el('div', 'tx-row');
+        var txt = el('div', 'tx-text');
+        if (ex.id === '_legacy') {
+            txt.appendChild(document.createTextNode('до обновления, без разбивки · расход · ' + fmtRub(ex.amount)));
+        } else {
+            txt.appendChild(mkSrcTag(ex));
+            txt.appendChild(document.createTextNode(fmtTime(ex.time) + ' · расход · ' + fmtRub(ex.amount)));
+        }
+        row.appendChild(txt);
+        var bEdit = el('button', 'btn-sm btn-sm-edit', 'Изм');
+        bEdit.onclick = (function(sid, eid, amt) {
+            return function() { expenseEditDialog(sid, eid, amt); };
+        })(shiftId, ex.id, ex.amount);
+        row.appendChild(bEdit);
+        var bDel = el('button', 'btn-sm btn-sm-del', 'X');
+        bDel.onclick = (function(sid, eid, amt) {
+            return function() { expenseDeleteAsk(sid, eid, amt); };
+        })(shiftId, ex.id, ex.amount);
+        row.appendChild(bDel);
+        parent.appendChild(row);
+    }
+
+    // список расходов смены: по строкам + «старые» остаток одной строкой
+    function expenseListRows(parent, shiftId, s) {
+        var list = s.expenseList || [];
+        for (var i = 0; i < list.length; i++) expenseRow(parent, shiftId, list[i]);
+        var resid = (s.expenses || 0);
+        for (var k = 0; k < list.length; k++) resid -= (list[k].amount || 0);
+        if (resid > 0) expenseRow(parent, shiftId, { id: '_legacy', amount: resid, time: null, src: null });
+    }
+
+    function expenseCount(s) {
+        var n = (s.expenseList || []).length;
+        var resid = (s.expenses || 0);
+        var list = s.expenseList || [];
+        for (var k = 0; k < list.length; k++) resid -= (list[k].amount || 0);
+        if (resid > 0) n++;
+        return n;
+    }
+
+    function expenseEditDialog(shiftId, expId, amount) {
+        if (needServer15()) return;
+        cleanupBookSlot();
+        $('pay-slot').innerHTML =
+            '<div class="modal-title" style="margin-bottom:12px;">Изменить расход</div>' +
+            '<input type="number" id="exe-amount" class="pay-input" value="' + amount + '">' +
+            '<div class="modal-btns" style="margin-top:10px;">' +
+            '<button class="btn btn-grey" onclick="closePayModal()">Отмена</button>' +
+            '<button class="btn btn-green" onclick="exeConfirm(' + (shiftId ? "'" + escB(String(shiftId)) + "'" : 'null') + ', \'' + escB(String(expId)) + '\')">Сохранить</button>' +
+            '</div>';
+        $('pay-title').style.display = 'none';
+        $('pay-amount').style.display = 'none';
+        $('pay-toggle').style.display = 'none';
+        $('pay-btns').style.display = 'none';
+        $('pay-modal').classList.add('open');
+    }
+
+    function exeConfirm(shiftId, expId) {
+        var v = parseInt(($('exe-amount') || {}).value, 10);
+        if (!v || v <= 0) { toast('Введите сумму'); return; }
+        closePayModal();
+        var params = { action: 'admin_edit_expense', id: String(expId), amount: v };
+        if (shiftId) params.shiftId = String(shiftId);
+        postToServer(params, 'Расход изменён');
+    }
+
+    function expenseDeleteAsk(shiftId, expId, amount) {
+        if (needServer15()) return;
+        showConfirm('Удалить расход ' + fmtRub(amount) + ' безвозвратно?', function() {
+            var params = { action: 'admin_delete_expense', id: String(expId) };
+            if (shiftId) params.shiftId = String(shiftId);
+            postToServer(params, 'Расход удалён');
+        });
     }
 
     function renderShiftCard(live, journal) {
@@ -688,6 +772,15 @@
         dTx.appendChild(holder);
         card.appendChild(dTx);
 
+        if ((s.expenses || 0) > 0) {
+            var dEx = el('details');
+            dEx.appendChild(summaryEl('Расходы (' + expenseCount(s) + ')'));
+            var eholder = el('div', '');
+            expenseListRows(eholder, s.id, s);
+            dEx.appendChild(eholder);
+            card.appendChild(dEx);
+        }
+
         var bExp = el('button', 'btn btn-grey btn-full', '+ Расход в смену');
         bExp.onclick = (function(sid) {
             return function() { expenseDialog(String(sid)); };
@@ -755,6 +848,13 @@
                     var c2 = el('div', 'card');
                     for (var i = trs.length - 1; i >= 0; i--) txRow(c2, trs[i], null);
                     content.appendChild(c2);
+                }
+
+                if ((live.expenses || 0) > 0) {
+                    content.appendChild(el('div', 'sub-title', '--- Расходы текущей смены ---'));
+                    var cE = el('div', 'card');
+                    expenseListRows(cE, null, live);
+                    content.appendChild(cE);
                 }
             }
 
